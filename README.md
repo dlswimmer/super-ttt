@@ -20,7 +20,7 @@ Play at **https://dlswimmer.github.io/super-ttt/** once GitHub Pages is turned o
 | ✂️ Capture | Sandwich two of someone's marks to take them off. Five in a row or five captures wins. |
 | ➖ Treblecross | One long row, everyone plays X. First to make XXX wins. |
 | ☠️ Notakto | Everyone plays X on 1–3 boards. Whoever kills the last board loses (or is out, with 3+). |
-| 🧊 3D | A 4×4×4 (or 3×3×3) cube. You place on the flat layers, and a see-through 3D cube beside them shows the board (shown from a fixed isometric angle, 🧊 hides it). Lines can run down through the layers. |
+| 🧊 3D | A 4×4×4 (or 3×3×3) cube. You place on the flat layers, and a see-through 3D cube beside them shows the board (shown from a fixed angle where no cell hides another, 🧊 hides it). Lines can run down through the layers. |
 | ⚖️ Order & Chaos | 6×6, both sides place X or O. Order wants exactly five in a row, Chaos wants a full board without one. |
 | 🔢 Numerical | Odd numbers against even numbers. Finish a line that adds up to 15. |
 | 🌀 Quantum | Every move is a spooky mark in two squares. When the marks make a loop, it settles into real marks. |
