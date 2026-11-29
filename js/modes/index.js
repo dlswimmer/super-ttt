@@ -1,6 +1,8 @@
 // Every game mode, in the order they show in the lobby.
 import { GRID_MODES } from './grid.js';
+import { ULTIMATE } from './ultimate.js';
+import { NOTAKTO } from './notakto.js';
 
-export const MODES = [...GRID_MODES];
+export const MODES = [...GRID_MODES.slice(0, 3), ULTIMATE, ...GRID_MODES.slice(3), NOTAKTO];
 export const MODE_IDS = MODES.map((m) => m.id);
 export const getMode = (id) => MODES.find((m) => m.id === id) || MODES[0];

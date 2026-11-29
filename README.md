@@ -11,6 +11,7 @@ Play at **https://dlswimmer.github.io/super-ttt/** once GitHub Pages is turned o
 | ⭕ Classic | Three in a row. Auto makes the board bigger when more people play. |
 | 👻 Fading | You only keep your newest marks (3 on a normal board). Placing another fades your oldest one away. |
 | 🗺️ Big board | Gomoku-style: big boards, longer lines. Can start small and grow (🌱 Expanding). |
+| 🔲 Ultimate | Small boards inside a big one. Where you play sends the next player to that board. 4×4 of 4×4 for 3–4 players. |
 | ⬇️ Gravity | Pick a column; your mark drops to the bottom. |
 | 🙃 Misère | Don't make a line! With 3+ players, making one knocks you out. |
 | 🃏 Wild | Place X or O, your choice. Whoever finishes a line wins. |
@@ -18,6 +19,7 @@ Play at **https://dlswimmer.github.io/super-ttt/** once GitHub Pages is turned o
 | 🪆 Cover | Small, medium and large pieces. Bigger ones cover smaller ones, even someone else's. |
 | ✂️ Capture | Sandwich two of someone's marks to take them off. Five in a row or five captures wins. |
 | ➖ Treblecross | One long row, everyone plays X. First to make XXX wins. |
+| ☠️ Notakto | Everyone plays X on 1–3 boards. Whoever kills the last board loses (or is out, with 3+). |
 
 Most modes can be mixed with **twists** from the others (Gravity plus Misère, Wild on a donut board…).
 
