@@ -680,12 +680,48 @@ function layout(s, viewer) {
     }
     cells.push(cell);
   }
+  const lines = s.winLines.map((l) => ({ a: l.cells[0], b: l.cells[1], color: s.players[l.p].color }));
+  if (s.wrap) return wrapLayout(s, cells, lines, threats(s, viewer));
+  return { w: s.cols, h: s.rows, cells, lines, threats: threats(s, viewer) };
+}
+
+/**
+ * On a wraparound board, draw a faded copy of the far edges around the real
+ * board, so a line that runs off one side can be seen carrying on from the
+ * other. The copies can't be tapped (their ids aren't squares).
+ */
+function wrapLayout(s, cells, lines, threatIds) {
+  const g = Math.min(2, Math.max(1, s.k - 2));
+  const out = cells.map((c) => ({ ...c, x: c.x + g, y: c.y + g }));
+  for (let y = -g; y < s.rows + g; y++) {
+    for (let x = -g; x < s.cols + g; x++) {
+      if (x >= 0 && x < s.cols && y >= 0 && y < s.rows) continue;
+      const src = cells[((y + s.rows) % s.rows) * s.cols + ((x + s.cols) % s.cols)];
+      const ghost = { id: `ghost-${x}-${y}`, x: x + g, y: y + g, cls: 'ghost' };
+      if (src && src.mark) ghost.mark = { ...src.mark, faded: true };
+      out.push(ghost);
+    }
+  }
+  // A winning line can run off an edge: draw it the short way, into the copies
+  const wrapLines = lines.map((l) => {
+    const ax = l.a % s.cols, ay = Math.floor(l.a / s.cols);
+    const rx = (l.b % s.cols) - ax, ry = Math.floor(l.b / s.cols) - ay;
+    // Of the ways round, pick a straight or diagonal run at least k long
+    let dx = rx, dy = ry, best = Infinity;
+    for (const cx of [rx, rx - s.cols, rx + s.cols]) for (const cy of [ry, ry - s.rows, ry + s.rows]) {
+      const len = Math.max(Math.abs(cx), Math.abs(cy));
+      const straight = cx === 0 || cy === 0 || Math.abs(cx) === Math.abs(cy);
+      if (straight && len >= s.k - 1 && len < best) { best = len; dx = cx; dy = cy; }
+    }
+    return { x1: ax + g + 0.5, y1: ay + g + 0.5, x2: ax + dx + g + 0.5, y2: ay + dy + g + 0.5, color: l.color };
+  });
   return {
-    w: s.cols,
-    h: s.rows,
-    cells,
-    lines: s.winLines.map((l) => ({ a: l.cells[0], b: l.cells[1], color: s.players[l.p].color })),
-    threats: threats(s, viewer),
+    w: s.cols + 2 * g,
+    h: s.rows + 2 * g,
+    regions: [{ x: g, y: g, w: s.cols, h: s.rows, cls: 'wrap-edge' }],
+    cells: out,
+    lines: wrapLines,
+    threats: threatIds,
   };
 }
 

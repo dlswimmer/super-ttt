@@ -345,6 +345,8 @@ input:focus { outline: none; border-color: var(--accent); }
 .board-svg .cell.recent { fill: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .board-svg .cell.dim { fill: color-mix(in srgb, var(--text) 5%, var(--card)); }
 .board-svg .cell.live { stroke: var(--accent); stroke-width: 3; }
+.board-svg .cell.ghost { fill: color-mix(in srgb, var(--text) 4%, transparent); stroke-dasharray: 4 4; opacity: 0.7; }
+.board-svg .region.wrap-edge { fill: none; stroke: var(--accent); stroke-width: 3; opacity: 0.7; }
 .board-svg .cell.rock { fill: color-mix(in srgb, var(--text) 16%, transparent); stroke: none; }
 .board-svg .region { fill: none; stroke: var(--line); stroke-width: 3; }
 .board-svg .region.live { stroke: var(--accent); stroke-width: 5; stroke-dasharray: 10 6; animation: march 0.8s linear infinite; }
