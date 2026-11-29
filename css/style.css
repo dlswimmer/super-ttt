@@ -405,5 +405,14 @@ input:focus { outline: none; border-color: var(--accent); }
 .chip.out { opacity: 0.5; }
 
 /* See-through 3D cube */
+.board-row { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.board3d-panel {
+  flex: 0 0 38%; margin-bottom: 4px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+@media (min-aspect-ratio: 1/1) {
+  .board-row { flex-direction: row; }
+  .board3d-panel { flex: 0 0 40%; margin-bottom: max(4px, env(safe-area-inset-bottom)); margin-right: 0; }
+}
 .board-3d { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .board-3d:active { cursor: grabbing; }

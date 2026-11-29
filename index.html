@@ -114,15 +114,17 @@
     <div id="react-tray" class="react-tray hidden"></div>
     <div id="turn-banner" class="turn-banner"></div>
     <div id="timer" class="timer hidden"><i></i><span></span></div>
-    <div id="board" class="board"></div>
-    <div id="board3d" class="board hidden"></div>
+    <div class="board-row">
+      <div id="board3d" class="board board3d-panel hidden"></div>
+      <div id="board" class="board"></div>
+    </div>
     <div id="hint" class="hint-line hidden"></div>
     <div id="choices" class="choices hidden"></div>
     <div id="reactions" class="reactions" aria-live="polite"></div>
     <div class="zoom-controls">
       <button id="zoom-in" class="icon-btn" aria-label="Zoom in">＋</button>
       <button id="zoom-out" class="icon-btn" aria-label="Zoom out">－</button>
-      <button id="view-toggle" class="icon-btn hidden" aria-label="Show the 3D cube">🧊</button>
+      <button id="view-toggle" class="icon-btn hidden" aria-label="Hide the 3D cube">🧊</button>
       <button id="zoom-fit" class="icon-btn" aria-label="Show whole board">⤢</button>
     </div>
     <div id="toast" class="toast" role="status"></div>
