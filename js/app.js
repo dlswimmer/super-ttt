@@ -4,6 +4,7 @@ import { chooseMove, LEVELS, BOT_NAMES } from './ai.js';
 import { createHost, joinHost, randomCode, normalizeCode } from './net.js';
 import { createBoard } from './board.js';
 import { createView3d } from './view3d.js';
+import { examplePicture } from './example.js';
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -297,8 +298,32 @@ function doMove(idx, m, conn, auto = false) {
     commit(); // resync whoever was confused
     return;
   }
+  if (canUndoHere() && !room.players[idx].bot) {
+    session.undo.push({ game: room.game, phase: room.phase, wins: room.players.map((p) => p.wins || 0) });
+    if (session.undo.length > 60) session.undo.shift();
+  }
   room.game = res.state;
   if (room.game.phase === 'over') finishGame();
+  commit();
+}
+
+/** Undo is for games on this device that have a computer player in them. */
+function canUndoHere() {
+  const { room } = session;
+  return session.mode === 'local' && !!room && room.players.some((p) => p.bot);
+}
+function undoMove() {
+  const { room } = session;
+  if (!canUndoHere() || !session.undo || !session.undo.length) return;
+  clearTimeout(session.autoTimer);
+  const snap = session.undo.pop();
+  room.game = snap.game;
+  room.phase = snap.phase;
+  room.players.forEach((p, i) => { p.wins = snap.wins[i]; });
+  ui.taps = [];
+  board.clearPending();
+  $('over').classList.add('hidden');
+  seen.overShownFor = null;
   commit();
 }
 
@@ -416,6 +441,7 @@ function startGameFromRoom() {
   }
   store.set('sttt-last-opts', room.opts);
   store.set('sttt-last-mode', room.mode);
+  session.undo = [];
   room.game = mode.newGame({
     players: room.players.map(({ name, avatar, color, team, bot }) => ({ name, avatar, color, team, bot })),
     opts: room.opts,
@@ -762,7 +788,9 @@ function renderModePicker(container, target, onChange) {
       <span class="mp">${m.minPlayers === m.maxPlayers ? m.maxPlayers : `${m.minPlayers}-${m.maxPlayers}`} players</span>
     </button>`).join('');
   const mode = getMode(target.mode);
-  $(container.id + '-about').innerHTML = `<p class="mode-blurb">${esc(mode.blurb)}</p><ul class="rules">${mode.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
+  let pic = '';
+  try { pic = examplePicture(mode); } catch (e) { pic = ''; }
+  $(container.id + '-about').innerHTML = `<p class="mode-blurb">${esc(mode.blurb)}</p>${pic}<ul class="rules">${mode.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
   container.onclick = (e) => {
     const b = e.target.closest('button[data-mode]');
     if (!b || b.disabled) return;
@@ -1037,6 +1065,9 @@ function renderGame() {
   $('hint').classList.toggle('hidden', !hint);
 
   const lm = game.lastMove;
+  const undoable = canUndoHere() && (session.undo || []).length > 0;
+  $('btn-undo').classList.toggle('hidden', !undoable || game.phase !== 'playing');
+  $('btn-undo-over').classList.toggle('hidden', !undoable);
   const show3d = using3d();
   $('board3d').classList.toggle('hidden', !show3d);
   $('view-toggle').classList.toggle('hidden', !mode.view3d);
@@ -1386,6 +1417,13 @@ $('turn-banner').addEventListener('click', (e) => {
   session.room.game = skipTurn(session.room.game);
   commit();
 });
+$('btn-undo').addEventListener('click', undoMove);
+// Tap the 3D cube to make it bigger (or back to its usual size)
+$('board3d').addEventListener('click', () => {
+  $('board3d').classList.toggle('big');
+  requestAnimationFrame(() => { view3d.resize(); board.fit(); });
+});
+$('btn-undo-over').addEventListener('click', undoMove);
 $('btn-again').addEventListener('click', () => {
   $('over').classList.add('hidden');
   if (!runsGame()) return;

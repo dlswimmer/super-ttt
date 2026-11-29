@@ -416,4 +416,22 @@ input:focus { outline: none; border-color: var(--accent); }
   .board-row { flex-direction: row; }
   .board3d-panel { flex: 0 0 40%; margin-bottom: max(4px, env(safe-area-inset-bottom)); margin-right: 0; }
 }
+.board3d-panel { cursor: zoom-in; transition: flex-basis 0.25s ease; }
+.board3d-panel.big { flex-basis: 72%; cursor: zoom-out; }
+.board3d-panel::after {
+  content: '⤢'; position: absolute; top: 8px; right: 10px; font-size: 0.95rem;
+  color: var(--muted); pointer-events: none;
+}
+.board3d-panel.big::after { content: '⤡'; }
+@media (min-aspect-ratio: 1/1) { .board3d-panel.big { flex-basis: 62%; } }
 .board-3d { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
+
+/* Example finished game on the mode picker */
+.mode-example { margin: 8px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mini-board { width: 100%; max-width: 220px; max-height: 220px; }
+.mini-board .cell { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+.mini-board .cell.ghost { opacity: 0.5; stroke-dasharray: 2 2; }
+.mini-board .cell.rock { fill: color-mix(in srgb, var(--text) 16%, transparent); }
+.mini-board .region { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.mini-board text { text-anchor: middle; dominant-baseline: central; }
+.mode-example figcaption { font-size: 0.85rem; color: var(--muted); text-align: center; }
