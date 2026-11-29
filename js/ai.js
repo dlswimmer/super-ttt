@@ -21,10 +21,10 @@ function outcome(t, me) {
   return t.result.winners.includes(me) ? 1 : -1;
 }
 
-function ranked(mode, s, moves, rand) {
+function ranked(mode, s, moves, rand, level) {
   const h = mode.heuristic;
   return moves
-    .map((m) => ({ m, v: h ? h(s, m) : rand() }))
+    .map((m) => ({ m, v: h ? h(s, m, level) : rand() }))
     .sort((a, b) => b.v - a.v);
 }
 
@@ -32,7 +32,7 @@ function ranked(mode, s, moves, rand) {
 function winningReply(mode, t, limit, rand) {
   if (t.phase !== 'playing') return null;
   const p = t.turn;
-  const list = ranked(mode, t, mode.legalMoves(t), rand).slice(0, limit);
+  const list = ranked(mode, t, mode.legalMoves(t), rand, 'hard').slice(0, limit);
   for (const { m } of list) {
     const r = mode.applyMove(t, m);
     if (r.ok && outcome(r.state, p) === 1) return m;
@@ -66,7 +66,7 @@ export function chooseMove(mode, s, level = 'medium', rand = Math.random) {
   const moves = mode.legalMoves(s);
   if (!moves.length) return null;
   const me = s.turn;
-  const list = ranked(mode, s, moves, rand);
+  const list = ranked(mode, s, moves, rand, level);
   const width = level === 'hard' ? 22 : level === 'medium' ? 12 : 5;
   const cands = list.slice(0, width);
 

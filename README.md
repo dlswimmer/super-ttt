@@ -23,6 +23,7 @@ Play at **https://dlswimmer.github.io/super-ttt/** once GitHub Pages is turned o
 | 🧊 3D | A 4×4×4 (or 3×3×3) cube shown as layers. Lines can run down through the layers. |
 | ⚖️ Order & Chaos | 6×6, both sides place X or O. Order wants exactly five in a row, Chaos wants a full board without one. |
 | 🔢 Numerical | Odd numbers against even numbers. Finish a line that adds up to 15. |
+| 🌀 Quantum | Every move is a spooky mark in two squares. When the marks make a loop, it settles into real marks. |
 
 Order & Chaos and Numerical are two-sided, so 3 or more players play them as two teams. Most grid modes can be mixed with **twists** from the others (Gravity plus Misère, Wild on a donut board…).
 
@@ -31,6 +32,7 @@ Order & Chaos and Numerical are two-sided, so 3 or more players play them as two
 - **Winning:** first line wins, or 🏅 Points: play until the board is full and score a point per line.
 - **Power-ups** (bigger boards): ⏩ Double, 💣 Bomb, 🔄 Swap, 🪨 Rock, 🛡️ Shield, 🚫 Skip. Everyone starts with one of each, and ⚡ squares give more.
 - **Warnings:** a red ring shows where someone could win next turn, so everyone can help block. Helps keep 3+ player games fair.
+- **Two marks a turn** (the very first turn is one): with lots of players, single marks get blocked forever. Auto turns this on for 3+ sides on long-line boards and 4+ on Classic.
 - **Rocks and board shapes**, **teams** (2 to 4), and a **turn timer**.
 
 ## Ways to play
@@ -55,6 +57,8 @@ Plain HTML, CSS and JavaScript with no build step.
 npm start          # serves the folder at http://localhost:8000
 npm test           # runs the rules tests (Node 18+)
 ```
+
+`node tools/simulate.mjs 40 classic big` plays bot-vs-bot games and prints how often each seat wins and how many games are draws. It's how the Auto board sizes for 3+ players were picked. Pass options as JSON in `OPTS`, e.g. `OPTS='{"perTurn":1}'`.
 
 Open `http://localhost:8000/?net=local` in several tabs to try online play without WebRTC.
 

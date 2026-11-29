@@ -45,11 +45,11 @@ test('classic: a full board with no line is a draw', () => {
 });
 
 test('classic auto size grows with players', () => {
-  assert.equal(G('classic', 3).rows, 4);
-  assert.equal(G('classic', 8).rows, 7);
+  assert.equal(G('classic', 3).rows, 6);
+  assert.equal(G('classic', 8).rows, 9);
   assert.equal(G('big', 2).rows, 11);
   assert.equal(G('big', 2).k, 5);
-  assert.equal(G('big', 4).rows, 8);
+  assert.equal(G('big', 4).rows, 10);
 });
 
 test('teams share a line', () => {
@@ -175,7 +175,7 @@ test('threat warnings show where someone could win next', () => {
 });
 
 test('power-ups: bomb, rock, double and skip', () => {
-  let s = G('big', 3, { powerups: true, size: '9x9', k: 4 });
+  let s = G('big', 3, { powerups: true, size: '9x9', k: 4, perTurn: 1 });
   const m = getMode('big');
   s = play(s, [[0, 0]]);
   // player 1 bombs player 0's mark, then places
@@ -223,4 +223,16 @@ test('every mode can be played to the end with random moves', () => {
       if (id !== 'fading') assert.equal(s.phase, 'over', `${id} with ${n} never ended`);
     }
   }
+});
+
+test('two marks a turn: auto for 4+ sides, first turn is one mark', () => {
+  let s = G('classic', 4);
+  assert.equal(s.perTurn, 2);
+  assert.equal(G('classic', 3).perTurn, 1);
+  s = play(s, [[0, 0]]);
+  assert.equal(s.turn, 1);
+  s = play(s, [[5, 5]]);
+  assert.equal(s.turn, 1);
+  s = play(s, [[5, 4]]);
+  assert.equal(s.turn, 2);
 });
