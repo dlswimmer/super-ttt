@@ -414,5 +414,4 @@ input:focus { outline: none; border-color: var(--accent); }
   .board-row { flex-direction: row; }
   .board3d-panel { flex: 0 0 40%; margin-bottom: max(4px, env(safe-area-inset-bottom)); margin-right: 0; }
 }
-.board-3d { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.board-3d:active { cursor: grabbing; }
+.board-3d { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
