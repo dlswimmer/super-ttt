@@ -14,7 +14,9 @@ export function createView3d(container, opts) {
 
   let scene = null;
   let info = { last: [], taps: [] };
-  const yaw = -Math.PI / 4, pitch = Math.atan(1 / Math.SQRT2);
+  // Turned so the flat layers' top-left square is the cube's left corner,
+  // top-right is the back corner and bottom-left the front.
+  const yaw = Math.PI / 4, pitch = Math.atan(1 / Math.SQRT2);
   const LAYER_GAP = 2.1; // distance between layer centres, in cells
   let pending = null, hover = null;
   let projected = []; // [{ id, sx, sy, depth, r }]
