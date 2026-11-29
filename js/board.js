@@ -212,7 +212,7 @@ export function createBoard(container, opts) {
       if (c.mark) out += markSvg(c, c.mark, cx, cy, Math.min(w, h));
       if (c.marks && c.marks.length) {
         const n = c.marks.length;
-        const per = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+        const per = n <= 4 ? 2 : 3; // always small, so they never look like real marks
         const sz = Math.min(w, h) / per;
         c.marks.forEach((m, j) => {
           const mx = x + (j % per) * sz + sz / 2, my = y + Math.floor(j / per) * sz + sz / 2;

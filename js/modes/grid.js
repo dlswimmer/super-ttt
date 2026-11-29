@@ -11,7 +11,7 @@
 
 import {
   baseGame, cloneBase, cleanShared, sideCount, sideOf, passTurn, event, endGame, endByScore,
-  eliminate, aliveSides, recordMove, rng, shuffle,
+  eliminate, aliveSides, recordMove, rng, shuffle, nextInOrder,
 } from '../core.js';
 
 export const SHAPES = [
@@ -96,6 +96,7 @@ const ROWS = {
       { key: 'capture', label: '✂️ Capture' },
     ].filter((it) => !p.base[it.key] && !(p.noTwists || []).includes(it.key)),
   }),
+  perTurn: () => ({ key: 'perTurn', label: 'Marks per turn', hint: 'Two marks a turn (the very first turn is one) are much harder to block, so big groups get winners. Auto uses two when lots of people play.', choices: [{ v: 'auto', label: 'Auto' }, { v: 1, label: 'One' }, { v: 2, label: 'Two' }] }),
   threats: () => ({ key: 'threats', label: 'Warnings', hint: 'Squares where someone could win next turn get a red ring, so everyone can help block.', choices: [{ v: true, label: '⚠️ On' }, { v: false, label: 'Off' }] }),
 };
 
@@ -108,8 +109,8 @@ function sizeLabel(v) {
 
 /** Default board for a number of sides, per preset. */
 const AUTO = {
-  small: (n) => [null, null, [3, 3, 3], [4, 4, 3], [5, 5, 3], [6, 6, 3], [6, 6, 3], [7, 7, 3], [7, 7, 3]][n],
-  big: (n) => [null, null, [11, 11, 5], [6, 6, 4], [8, 8, 4], [10, 10, 5], [10, 10, 5], [12, 12, 5], [12, 12, 5]][n],
+  small: (n) => [null, null, [3, 3, 3], [6, 6, 3], [7, 7, 3], [7, 7, 3], [8, 8, 3], [8, 8, 3], [9, 9, 3]][n],
+  big: (n) => [null, null, [11, 11, 5], [9, 9, 4], [10, 10, 4], [12, 12, 4], [12, 12, 4], [14, 14, 4], [14, 14, 4]][n],
   gravity: (n) => [null, null, [6, 7, 4], [7, 8, 4], [8, 9, 4], [9, 10, 4], [9, 10, 4], [10, 12, 4], [10, 12, 4]][n],
   wrap: (n) => [null, null, [5, 5, 4], [6, 6, 4], [7, 7, 4], [8, 8, 4], [8, 8, 4], [9, 9, 4], [9, 9, 4]][n],
   capture: (n) => [null, null, [11, 11, 5], [11, 11, 5], [13, 13, 5], [13, 13, 5], [15, 15, 5], [15, 15, 5], [15, 15, 5]][n],
@@ -132,7 +133,8 @@ export function resolve(preset, o, nPlayers) {
   if (!grow) k = Math.min(k, Math.max(rows, cols));
   let fade = o.fade === 'auto' ? k : o.fade || 0;
   if (fade) fade = Math.max(fade, k);
-  return { rows, cols, k, grow, fade };
+  const perTurn = o.perTurn === 'auto' || o.perTurn == null ? (preset.rows.includes('perTurn') && sides >= (k >= 4 ? 3 : 4) ? 2 : 1) : o.perTurn;
+  return { rows, cols, k, grow, fade, perTurn };
 }
 
 function makeClean(preset) {
@@ -150,11 +152,12 @@ function makeClean(preset) {
       rocks: pick('rocks', [0, 1, 2]),
       powerups: typeof o.powerups === 'boolean' ? o.powerups : d.powerups,
       threats: typeof o.threats === 'boolean' ? o.threats : d.threats,
+      perTurn: ['auto', 1, 2].includes(o.perTurn) ? o.perTurn : d.perTurn,
     };
     for (const key of ['gravity', 'wrap', 'misere', 'wild', 'cover', 'capture']) out[key] = preset.base[key] ? true : !!o[key];
     out.cross = !!preset.base.cross;
     const shown = new Set(preset.rows);
-    for (const key of ['k', 'exact', 'scoring', 'fade', 'shape', 'rocks', 'powerups', 'threats']) if (!shown.has(key)) out[key] = d[key];
+    for (const key of ['k', 'exact', 'scoring', 'fade', 'shape', 'rocks', 'powerups', 'threats', 'perTurn']) if (!shown.has(key)) out[key] = d[key];
     if (preset.base.fade && !out.fade) out.fade = 'auto';
     // Rules that don't mix
     if (out.cross) out.wild = out.cover = out.capture = out.gravity = false;
@@ -168,7 +171,7 @@ function makeClean(preset) {
 }
 
 const DEFAULTS = {
-  size: 'auto', k: 'auto', exact: false, scoring: 'line', fade: 0, shape: 'square', rocks: 0, powerups: false, threats: true,
+  size: 'auto', k: 'auto', exact: false, scoring: 'line', fade: 0, shape: 'square', rocks: 0, powerups: false, threats: true, perTurn: 'auto',
   gravity: false, wrap: false, misere: false, wild: false, cover: false, capture: false, cross: false,
 };
 
@@ -339,7 +342,7 @@ function makeNewGame(preset, clean) {
   return ({ players, opts, seed = Date.now(), firstTurn = 0 }) => {
     opts = clean(opts, players.length);
     const rand = rng(seed);
-    const { rows, cols, k, grow: growing, fade } = resolve(preset, opts, players.length);
+    const { rows, cols, k, grow: growing, fade, perTurn } = resolve(preset, opts, players.length);
     const n = rows * cols;
     const mask = shapeMask(rows, cols, opts.shape, rand);
     const rock = new Array(n).fill(0);
@@ -366,12 +369,13 @@ function makeNewGame(preset, clean) {
     });
     const playable = mask.filter((m, i) => m && !rock[i]).length;
     return Object.assign(s, {
-      rows, cols, k, fade, grow: growing, wrap: opts.wrap, exact: opts.exact,
+      rows, cols, k, fade, perTurn, grow: growing, wrap: opts.wrap, exact: opts.exact,
       cells: Array.from({ length: n }, () => []),
       mask, rock, bonus,
       scored: [],
       winLines: [],
       extraPlace: 0,
+      placesLeft: 1, // the very first turn is always one mark
       onExtra: false,
       powerUsed: false,
       movesLeft: opts.scoring === 'points' && fade ? playable : null,
@@ -530,8 +534,14 @@ function finishTurn(n, p) {
     if (placements(n, p).length) return;
   }
   n.onExtra = false;
+  if (n.placesLeft > 1) {
+    // Two marks a turn: place the second one
+    n.placesLeft--;
+    if (placements(n, p).length) return;
+  }
   if (n.movesLeft != null && n.movesLeft <= 0) return endByScore(n, 'Out of moves!');
   passTurn(n);
+  n.placesLeft = n.perTurn || 1;
   // Skip anyone who can't place (Cover: out of pieces that fit)
   for (let tries = 0; tries < n.players.length; tries++) {
     if (placements(n, n.turn).length) return;
@@ -713,6 +723,8 @@ function hint(s, ch = {}) {
   if (pw) return pw.id === 'swap' ? '🔄 Tap one of your marks, then a mark next to it' : `${pw.icon} ${pw.hint}`;
   const bits = [];
   if (s.onExtra) bits.push('⏩ Place your extra mark');
+  else if (s.placesLeft > 1) bits.push('✌️ Place 2 marks this turn');
+  else if (s.perTurn === 2 && s.moveCount > 0 && s.lastMove && s.lastMove.player === s.turn) bits.push('✌️ Place your second mark');
   if (s.movesLeft != null) bits.push(`${s.movesLeft} moves left`);
   if (s.players[s.turn] && s.players[s.turn].shieldNext) bits.push('🛡️ This mark has a shield');
   return bits.join(' · ');
@@ -750,7 +762,7 @@ function buildMove(s, taps, ch = {}) {
 }
 
 /** Bot helper: how good a placement looks (bigger is better). */
-function heuristic(s, m) {
+function heuristic(s, m, level) {
   const i = m.cell;
   const k = s.k;
   const mySide = 'p' + sideOf(s, s.turn);
@@ -765,6 +777,9 @@ function heuristic(s, m) {
     return v + Math.random();
   }
   let v = 0;
+  // Easy and medium bots mostly watch the player after them; hard ones watch everybody.
+  const nextSide = 'p' + sideOf(s, nextInOrder(s, s.turn));
+  const watchAll = level === 'hard' || aliveSides(s).length <= 2;
   const z = s.opts.cover ? m.size : 1;
   const coverBonus = s.opts.cover && top(s, i) ? (keyOf(s, top(s, i)) === mySide ? -40 : 25) : 0;
   for (const [dr, dc] of DIRS) {
@@ -785,7 +800,7 @@ function heuristic(s, m) {
         const cnt = keys.filter((x) => x === only).length;
         const w = Math.pow(5, cnt);
         if (only === mySide) v += s.opts.misere ? -w * 1.2 : w * (cnt === k - 1 ? 40 : 1.1);
-        else v += s.opts.misere ? 0 : w * (cnt === k - 1 ? 25 : 1);
+        else v += s.opts.misere ? 0 : w * (cnt === k - 1 ? (watchAll || only === nextSide ? 25 : 3) : 1);
       }
     }
   }
@@ -806,7 +821,7 @@ const PRESETS = [
     id: 'classic', name: 'Classic', icon: '⭕', auto: 'small', sizes: SMALL_SIZES, base: {},
     blurb: 'Three in a row. Bigger boards for more players.',
     rules: ['Take turns placing your mark.', 'Get three in a row (across, down or diagonally) to win.', 'With more players, Auto makes the board bigger.'],
-    rows: ['size', 'scoring', 'twists', 'threats'],
+    rows: ['size', 'scoring', 'perTurn', 'twists', 'threats'],
   },
   {
     id: 'fading', name: 'Fading', icon: '👻', auto: 'small', sizes: SMALL_SIZES, base: { fade: 'auto' },
@@ -818,13 +833,13 @@ const PRESETS = [
     id: 'big', name: 'Big board', icon: '🗺️', auto: 'big', sizes: BIG_SIZES, base: {},
     blurb: 'Gomoku-style: big boards, longer lines, up to 8 players.',
     rules: ['A big board where you need a longer line (Auto picks it).', 'Expanding boards start small and grow when someone plays on the edge.', 'Turn on Points to keep playing until the board is full.', 'Power-ups, rocks and board shapes make every game different.'],
-    rows: ['size', 'k', 'exact', 'scoring', 'shape', 'rocks', 'powerups', 'fade', 'twists', 'threats'],
+    rows: ['size', 'k', 'exact', 'scoring', 'perTurn', 'shape', 'rocks', 'powerups', 'fade', 'twists', 'threats'],
   },
   {
     id: 'gravity', name: 'Gravity', icon: '⬇️', auto: 'gravity', sizes: GRAVITY_SIZES, base: { gravity: true },
     blurb: 'Drop your marks into columns. They fall to the bottom.',
     rules: ['Tap a column. Your mark drops to the lowest empty square.', 'Get four in a row (Auto) to win.'],
-    rows: ['size', 'k', 'scoring', 'rocks', 'powerups', 'twists', 'threats'], noTwists: ['cover'],
+    rows: ['size', 'k', 'scoring', 'perTurn', 'rocks', 'powerups', 'twists', 'threats'], noTwists: ['cover'],
   },
   {
     id: 'misere', name: 'Misère', icon: '🙃', auto: 'small', sizes: SMALL_SIZES, base: { misere: true },
@@ -842,7 +857,7 @@ const PRESETS = [
     id: 'wrap', name: 'Wraparound', icon: '🍩', auto: 'wrap', sizes: ['auto', '4x4', '5x5', '6x6', '7x7', '9x9'], base: { wrap: true },
     blurb: 'Lines keep going off one edge and back on the other.',
     rules: ['The board is a donut: off the right edge comes back on the left, off the top comes back at the bottom.', 'Lines can run across the edges.'],
-    rows: ['size', 'k', 'scoring', 'rocks', 'powerups', 'twists', 'threats'],
+    rows: ['size', 'k', 'scoring', 'perTurn', 'rocks', 'powerups', 'twists', 'threats'],
   },
   {
     id: 'cover', name: 'Cover', icon: '🪆', auto: 'small', sizes: SMALL_SIZES, base: { cover: true },
@@ -854,7 +869,7 @@ const PRESETS = [
     id: 'capture', name: 'Capture', icon: '✂️', auto: 'capture', sizes: BIG_SIZES, base: { capture: true },
     blurb: 'Sandwich two of someone\'s marks to take them off the board.',
     rules: ['Get five in a row to win.', 'If you trap exactly two of another player\'s marks between two of yours, they are captured and removed.', `Capture ${CAPTURES_TO_WIN} times (${CAPTURES_TO_WIN * 2} marks) to win too.`],
-    rows: ['size', 'k', 'scoring', 'rocks', 'powerups', 'twists', 'threats'],
+    rows: ['size', 'k', 'scoring', 'perTurn', 'rocks', 'powerups', 'twists', 'threats'],
   },
   {
     id: 'treble', name: 'Treblecross', icon: '➖', auto: 'treble', sizes: TREBLE_SIZES, base: { cross: true },
@@ -878,7 +893,7 @@ function makeMode(preset) {
     clean,
     options: () => preset.rows.map((r) => ROWS[r](preset)),
     describe(o, nPlayers) {
-      const { rows, cols, k, grow: g, fade } = resolve(preset, o, nPlayers);
+      const { rows, cols, k, grow: g, fade, perTurn } = resolve(preset, o, nPlayers);
       const bits = [g ? `🌱 Expanding from ${rows}×${cols}` : rows === 1 ? `${cols} squares long` : `${rows}×${cols}`];
       if (!o.cross) bits.push(`${k} in a row`);
       if (o.exact) bits.push('Exactly');
@@ -890,6 +905,7 @@ function makeMode(preset) {
       if (o.shape && o.shape !== 'square') { const sh = SHAPES.find((x) => x.id === o.shape); bits.push(`${sh.icon} ${sh.label}`); }
       if (o.rocks) bits.push(o.rocks === 1 ? '🪨 A few rocks' : '🪨 Lots of rocks');
       if (o.powerups) bits.push('⚡ Power-ups');
+      if (perTurn === 2) bits.push('✌️ Two marks a turn');
       return bits;
     },
     newGame: makeNewGame(preset, clean),

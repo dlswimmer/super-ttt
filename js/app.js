@@ -1013,7 +1013,7 @@ function renderGame() {
     ch.innerHTML = groups.map((grp) => `<div class="choice-group"><span class="cg-label">${esc(grp.label)}</span>${grp.items.map((it) =>
       `<button class="choice${it.big ? ' big' : ''}" data-group="${grp.group}" data-id="${esc(it.id)}" aria-pressed="${String(ui.choice[grp.group]) === String(it.id)}" ${it.disabled ? 'disabled' : ''} title="${esc(it.title || '')}">${esc(it.label)}</button>`).join('')}</div>`).join('');
   } else ch.classList.add('hidden');
-  const hint = game.phase === 'playing' ? (mode.hint ? mode.hint(game, mine ? ui.choice : {}) : '') : '';
+  const hint = game.phase === 'playing' ? (mode.hint ? mode.hint(game, mine ? ui.choice : {}, mine ? ui.taps : []) : '') : '';
   $('hint').textContent = hint || '';
   $('hint').classList.toggle('hidden', !hint);
 
