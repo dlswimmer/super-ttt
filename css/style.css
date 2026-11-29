@@ -403,3 +403,7 @@ input:focus { outline: none; border-color: var(--accent); }
 .choice[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
 .choice:disabled { opacity: 0.35; cursor: not-allowed; }
 .chip.out { opacity: 0.5; }
+
+/* See-through 3D cube */
+.board-3d { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.board-3d:active { cursor: grabbing; }
