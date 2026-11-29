@@ -1034,7 +1034,7 @@ function renderGame() {
   banner.classList.toggle('mine', mine && !local);
   const curPlayer = room.players[game.turn];
   if (game.phase === 'over') {
-    banner.textContent = '🏁 Game over!';
+    banner.innerHTML = '🏁 Game over! <button class="btn small" id="btn-show-over">See results</button>';
   } else if (session.mode === 'guest' && !session.online) {
     banner.textContent = '📡 ' + session.status;
   } else if (cur.bot) {
@@ -1413,6 +1413,7 @@ $('react-tray').addEventListener('click', (e) => {
   if (b) sendReaction(b.dataset.r);
 });
 $('turn-banner').addEventListener('click', (e) => {
+  if (e.target.id === 'btn-show-over') return showGameOver();
   if (e.target.id !== 'btn-skip-turn' || session.mode !== 'host') return;
   session.room.game = skipTurn(session.room.game);
   commit();
