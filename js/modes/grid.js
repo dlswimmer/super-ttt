@@ -702,18 +702,31 @@ function wrapLayout(s, cells, lines, threatIds) {
       out.push(ghost);
     }
   }
-  // A winning line can run off an edge: draw it the short way, into the copies
+  // A winning line can run off an edge. Find which way round it runs, then
+  // slide it so as many of its squares as possible are on the real board,
+  // and draw it there (dipping into the copies only where it has to).
   const wrapLines = lines.map((l) => {
     const ax = l.a % s.cols, ay = Math.floor(l.a / s.cols);
     const rx = (l.b % s.cols) - ax, ry = Math.floor(l.b / s.cols) - ay;
-    // Of the ways round, pick a straight or diagonal run at least k long
-    let dx = rx, dy = ry, best = Infinity;
+    let dx = rx, dy = ry, len = Infinity;
     for (const cx of [rx, rx - s.cols, rx + s.cols]) for (const cy of [ry, ry - s.rows, ry + s.rows]) {
-      const len = Math.max(Math.abs(cx), Math.abs(cy));
+      const L = Math.max(Math.abs(cx), Math.abs(cy));
       const straight = cx === 0 || cy === 0 || Math.abs(cx) === Math.abs(cy);
-      if (straight && len >= s.k - 1 && len < best) { best = len; dx = cx; dy = cy; }
+      if (straight && L >= s.k - 1 && L < len) { len = L; dx = cx; dy = cy; }
     }
-    return { x1: ax + g + 0.5, y1: ay + g + 0.5, x2: ax + dx + g + 0.5, y2: ay + dy + g + 0.5, color: l.color };
+    const sx = Math.sign(dx), sy = Math.sign(dy);
+    let best = null;
+    for (const ox of [0, -s.cols, s.cols]) for (const oy of [0, -s.rows, s.rows]) {
+      let inside = 0, fits = true;
+      for (let i = 0; i <= len; i++) {
+        const x = ax + ox + sx * i, y = ay + oy + sy * i;
+        if (x >= 0 && x < s.cols && y >= 0 && y < s.rows) inside++;
+        if (x < -g || x >= s.cols + g || y < -g || y >= s.rows + g) fits = false;
+      }
+      if (fits && (!best || inside > best.inside)) best = { inside, x: ax + ox, y: ay + oy };
+    }
+    const st = best || { x: ax, y: ay };
+    return { x1: st.x + g + 0.5, y1: st.y + g + 0.5, x2: st.x + dx + g + 0.5, y2: st.y + dy + g + 0.5, color: l.color };
   });
   return {
     w: s.cols + 2 * g,

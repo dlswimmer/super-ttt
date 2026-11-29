@@ -236,3 +236,15 @@ test('two marks a turn: auto for 4+ sides, first turn is one mark', () => {
   s = play(s, [[5, 4]]);
   assert.equal(s.turn, 2);
 });
+
+test('a winning line that wraps is drawn over as many real squares as it can', async () => {
+  const { GRID_MODES } = await import('../js/modes/grid.js');
+  const M = GRID_MODES.find((m) => m.id === 'wrap');
+  const players = [0, 1].map((i) => ({ name: 'P' + i, avatar: 'A' + i, color: '#000' }));
+  let s = M.newGame({ players, opts: M.clean({ size: '5x5' }, 2) });
+  // P0: (row 4, col 1) → wraps to (0,2) → (1,3) → (2,4)
+  for (const c of [21, 0, 2, 5, 8, 6, 14]) s = M.applyMove(s, M.buildMove(s, [c], {}).move).state;
+  assert.equal(s.phase, 'over');
+  const [l] = M.layout(s, 0).lines; // board drawn with a 2-square border of copies
+  assert.deepEqual([l.x1, l.y1, l.x2, l.y2], [3.5, 1.5, 6.5, 4.5]);
+});
