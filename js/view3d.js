@@ -14,10 +14,11 @@ export function createView3d(container, opts) {
 
   let scene = null;
   let info = { last: [], taps: [] };
-  // Turned so the flat layers' top-left square is the cube's left corner,
-  // top-right is the back corner and bottom-left the front.
-  const yaw = Math.PI / 4, pitch = Math.atan(1 / Math.SQRT2);
-  const LAYER_GAP = 2.1; // distance between layer centres, in cells
+  // A fixed, near-isometric angle: the flat layers' top-left square is the
+  // cube's left corner. True isometric (45°) lines cells up exactly behind one
+  // another, so the angle and layer gap are tuned so no cell sits behind another.
+  const yaw = (25 * Math.PI) / 180, pitch = (30 * Math.PI) / 180;
+  const LAYER_GAP = 2.4; // distance between layer centres, in cells
   let pending = null, hover = null;
   let projected = []; // [{ id, sx, sy, depth, r }]
   let raf = 0;
@@ -145,7 +146,7 @@ export function createView3d(container, opts) {
     projected = items.map(({ c, p }) => ({ id: c.id, sx: p.sx, sy: p.sy, depth: p.depth, r: 0.42 * cam.scale * p.f }));
 
     for (const { c, w, p } of items) {
-      const faces = cube(w, 0.36, cam);
+      const faces = cube(w, 0.33, cam);
       const hi = c.id === pending || c.id === hover;
       let fill, stroke, lw = 1;
       if (c.mark) {
