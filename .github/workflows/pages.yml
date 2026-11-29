@@ -38,6 +38,15 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html icon.svg css js vendor .nojekyll _site/
+      - name: Stamp file links with this version
+        # Browsers keep Pages files for up to 10 minutes. Stamping every link
+        # with the commit makes a new page load its own matching files, never
+        # a mix of old and new ones.
+        run: |
+          v="${GITHUB_SHA::8}"
+          find _site/js -name '*.js' -exec sed -i -E "s#(from '\.{1,2}/[^']+\.js)'#\1?v=$v'#g" {} +
+          sed -i -E "s#href=\"css/style\.css\"#href=\"css/style.css?v=$v\"#; s#src=\"js/app\.js\"#src=\"js/app.js?v=$v\"#" _site/index.html
+          grep -c "?v=$v" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
