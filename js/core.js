@@ -79,6 +79,10 @@ export const sideCount = (opts, nPlayers) => opts.teams || nPlayers;
 
 /** A fresh game with the shared fields filled in. */
 export function baseGame(mode, players, opts, { firstTurn = 0, extra } = {}) {
+  // Every team needs someone on it; deal players out again if not.
+  if (opts.teams && Array.from({ length: opts.teams }, (_, t) => players.some((p) => (p.team || 0) === t)).includes(false)) {
+    players = players.map((p, i) => ({ ...p, team: i % opts.teams }));
+  }
   const ps = players.map((p, i) => ({
     name: p.name || `Player ${i + 1}`,
     avatar: p.avatar || '🙂',
