@@ -3,6 +3,7 @@ import { MODES, getMode } from './modes/index.js';
 import { chooseMove, LEVELS, BOT_NAMES } from './ai.js';
 import { createHost, joinHost, randomCode, normalizeCode } from './net.js';
 import { createBoard } from './board.js';
+import { createView3d } from './view3d.js';
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -839,6 +840,23 @@ const board = createBoard($('board'), {
   },
 });
 
+// The see-through 3D view, for modes that have one (3D). Shares the board's hooks.
+const view3d = createView3d($('board3d'), {
+  onTap: (id) => tapCell(id),
+  target: (id) => {
+    const g = currentGame();
+    return g ? currentMode().target(g, id, ui.choice, ui.taps) : null;
+  },
+  canPlay: () => isMyTurn() && !session.waiting,
+  myColor: () => {
+    const p = myPlayer();
+    return p ? p.color : '#888';
+  },
+  confirmTaps: () => prefs.confirm,
+});
+const using3d = () => !!(currentMode().view3d && prefs.view3d !== false);
+const activeBoard = () => (using3d() ? view3d : board);
+
 const currentGame = () => (session.view && session.view.room.game) || null;
 const currentMode = () => getMode(session.view ? session.view.room.mode : DEFAULT_MODE);
 
@@ -1017,15 +1035,25 @@ function renderGame() {
   $('hint').textContent = hint || '';
   $('hint').classList.toggle('hidden', !hint);
 
-  const lay = mode.layout(game, viewer);
   const lm = game.lastMove;
-  board.render(lay, {
-    last: lm ? lm.cells : [],
-    recent: recentForViewer(game, viewer),
-    taps: ui.taps,
-    faded: lm && lm.faded ? lm.faded : [],
-  });
-  if (wasHidden) requestAnimationFrame(() => board.fit());
+  const show3d = using3d();
+  $('board').classList.toggle('hidden', show3d);
+  $('board3d').classList.toggle('hidden', !show3d);
+  $('view-toggle').classList.toggle('hidden', !mode.view3d);
+  $('view-toggle').textContent = show3d ? '▦' : '🧊';
+  $('view-toggle').setAttribute('aria-label', show3d ? 'Show the layers' : 'Show the 3D cube');
+  if (show3d) {
+    view3d.render(mode.view3d(game, viewer), { last: lm ? lm.cells : [], taps: ui.taps });
+    if (wasHidden) requestAnimationFrame(() => view3d.resize());
+  } else {
+    board.render(mode.layout(game, viewer), {
+      last: lm ? lm.cells : [],
+      recent: recentForViewer(game, viewer),
+      taps: ui.taps,
+      faded: lm && lm.faded ? lm.faded : [],
+    });
+    if (wasHidden) requestAnimationFrame(() => board.fit());
+  }
 
   $('menu-room').innerHTML = (room.code ? `Room ${room.code}` : 'Playing on this device') +
     `<div class="opt-summary">${describeOpts(room).map((b) => `<span>${esc(b)}</span>`).join('')}</div>` +
@@ -1328,15 +1356,28 @@ $('btn-share').addEventListener('click', async () => {
 if (!navigator.share) $('btn-share').classList.add('hidden');
 
 // Game
-$('zoom-in').addEventListener('click', () => board.zoomIn());
-$('zoom-out').addEventListener('click', () => board.zoomOut());
-$('zoom-fit').addEventListener('click', () => board.fit());
+$('zoom-in').addEventListener('click', () => activeBoard().zoomIn());
+$('zoom-out').addEventListener('click', () => activeBoard().zoomOut());
+$('zoom-fit').addEventListener('click', () => activeBoard().fit());
+$('view-toggle').addEventListener('click', () => {
+  prefs.view3d = !using3d();
+  savePrefs();
+  board.clearPending();
+  view3d.clearPending();
+  render();
+  requestAnimationFrame(() => (using3d() ? view3d.resize() : board.fit()));
+  if (prefs.view3d && !prefs.seen3d) {
+    prefs.seen3d = true;
+    savePrefs();
+    toast('Drag to turn the cube. Tap a cell to play.');
+  }
+});
 $('btn-menu').addEventListener('click', () => {
   $('opt-confirm').checked = prefs.confirm;
   $('opt-sound').checked = prefs.sound;
   $('menu').classList.remove('hidden');
 });
-$('opt-confirm').addEventListener('change', (e) => { prefs.confirm = e.target.checked; savePrefs(); board.clearPending(); });
+$('opt-confirm').addEventListener('change', (e) => { prefs.confirm = e.target.checked; savePrefs(); board.clearPending(); view3d.clearPending(); });
 $('opt-sound').addEventListener('change', (e) => { prefs.sound = e.target.checked; savePrefs(); });
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-group]');

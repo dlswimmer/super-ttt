@@ -59,3 +59,13 @@ test('numerical: odd and even, a line of 15 wins', () => {
   assert.equal(s.phase, 'over');
   assert.deepEqual(s.result.winners, [0]);
 });
+
+test('cube view3d gives every cell with its x, y and z', async () => {
+  const { CUBE } = await import('../js/modes/cube.js');
+  const players = [0, 1].map((i) => ({ name: 'P' + i, avatar: 'A' + i, color: '#000' }));
+  const s = CUBE.newGame({ players, opts: CUBE.clean({}, 2) });
+  const v = CUBE.view3d(s, 0);
+  assert.equal(v.cells.length, v.n ** 3);
+  const last = v.cells[v.cells.length - 1];
+  assert.deepEqual([last.x, last.y, last.z], [v.n - 1, v.n - 1, v.n - 1]);
+});

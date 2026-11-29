@@ -181,4 +181,16 @@ export const CUBE = {
   buildMove: (s, taps) => ({ move: { cell: taps[0] } }),
   heuristic,
   chip: () => '',
+  view3d: (s, viewer) => ({
+    n: s.n,
+    cells: s.cells.map((v, id) => ({
+      id,
+      x: id % s.n,
+      y: Math.floor(id / s.n) % s.n,
+      z: Math.floor(id / (s.n * s.n)),
+      ...(v >= 0 ? { mark: { text: s.players[v].avatar, color: s.players[v].color } } : {}),
+    })),
+    win: s.winLine || [],
+    threats: threats(s, viewer),
+  }),
 };
