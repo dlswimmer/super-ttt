@@ -20,8 +20,11 @@ Play at **https://dlswimmer.github.io/super-ttt/** once GitHub Pages is turned o
 | ✂️ Capture | Sandwich two of someone's marks to take them off. Five in a row or five captures wins. |
 | ➖ Treblecross | One long row, everyone plays X. First to make XXX wins. |
 | ☠️ Notakto | Everyone plays X on 1–3 boards. Whoever kills the last board loses (or is out, with 3+). |
+| 🧊 3D | A 4×4×4 (or 3×3×3) cube shown as layers. Lines can run down through the layers. |
+| ⚖️ Order & Chaos | 6×6, both sides place X or O. Order wants exactly five in a row, Chaos wants a full board without one. |
+| 🔢 Numerical | Odd numbers against even numbers. Finish a line that adds up to 15. |
 
-Most modes can be mixed with **twists** from the others (Gravity plus Misère, Wild on a donut board…).
+Order & Chaos and Numerical are two-sided, so 3 or more players play them as two teams. Most grid modes can be mixed with **twists** from the others (Gravity plus Misère, Wild on a donut board…).
 
 ### Options
 
