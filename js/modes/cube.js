@@ -46,6 +46,8 @@ function newGame({ players, opts, firstTurn = 0 }) {
 }
 
 const center3 = 13; // middle of a 3×3×3 cube
+/** The very middle of a 3×3×3 is off limits for the first move only. */
+const centreBanned = (s) => s.phase === 'playing' && s.n === 3 && s.moveCount === 0;
 
 function legalMoves(s) {
   if (s.phase !== 'playing') return [];
@@ -119,6 +121,7 @@ function layout(s, viewer) {
       const c = { id, x: ox + x, y: oy + y };
       if (v >= 0) c.mark = { text: s.players[v].avatar, color: s.players[v].color };
       if (s.winLine && s.winLine.includes(id)) c.cls = 'live';
+      if (centreBanned(s) && id === center3) { c.badge = '🚫'; c.cls = 'dim'; }
       cells.push(c);
     }
   }
@@ -176,7 +179,7 @@ export const CUBE = {
   legalMoves,
   layout,
   choices: () => [],
-  hint: () => '',
+  hint: (s) => (centreBanned(s) ? '🚫 The first move can\'t take the very middle (it would win too easily)' : ''),
   target: (s, id) => (s.phase === 'playing' && s.cells[id] === -1 && !(s.n === 3 && s.moveCount === 0 && id === center3) ? id : null),
   buildMove: (s, taps) => ({ move: { cell: taps[0] } }),
   heuristic,
