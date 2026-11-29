@@ -1,5 +1,5 @@
 // A see-through 3D view of a cube board, drawn on a canvas. Drag to turn it,
-// pinch or scroll to zoom, tap a cell to play there. The mode describes the
+// pinch or scroll to zoom, tap a cell to play there (unless opts.viewOnly). The mode describes the
 // cube with view3d(): { n, cells: [{ id, x, y, z, mark: { text, color } }],
 // win: [ids], threats: [ids] } where z = 0 is the top layer.
 
@@ -48,7 +48,7 @@ export function createView3d(container, opts) {
   function project(p, cam) {
     const [x, y, z] = rotate(p);
     const f = cam.dist / (cam.dist + z);
-    return { sx: cam.cx + x * f * cam.scale, sy: cam.cy - y * f * cam.scale, depth: z, f };
+    return { sx: cam.cx + x * f * cam.scale, sy: cam.cy - y * f * cam.scale, depth: z, f, wy: p[1] };
   }
   const world = (c, n) => {
     const h = (n - 1) / 2;
@@ -97,12 +97,30 @@ export function createView3d(container, opts) {
     const win = new Set(scene.win || []);
     const mine = opts.myColor();
 
-    // Outer frame of the whole cube
+    // Outer walls of the whole cube, faintly shaded so its sides show. The top
+    // is tinted with the accent colour so you can always tell which way is up.
     const h = n / 2;
+    const ink = text.startsWith('#') ? text : '#1f2340';
     const frame = cube([0, 0, 0], h, cam);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = rgba(text.startsWith('#') ? text : '#1f2340', 0.18);
-    for (const f of frame) { poly(f); ctx.stroke(); }
+    for (const f of frame) {
+      poly(f);
+      const isTop = f.pts.every((q) => Math.abs(q.wy - h) < 1e-6);
+      ctx.fillStyle = isTop ? rgba(accent, 0.1) : rgba(ink, 0.035);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isTop ? rgba(accent, 0.5) : rgba(ink, 0.22);
+      ctx.stroke();
+    }
+
+    // A thin outline round each layer, so the layers read as slices
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(ink, 0.12);
+    for (let z = 1; z < n; z++) {
+      const y = h - z;
+      const ring = [[-h, y, -h], [h, y, -h], [h, y, h], [-h, y, h]].map((q) => project(q, cam));
+      poly({ pts: ring });
+      ctx.stroke();
+    }
 
     const items = scene.cells.map((c) => {
       const w = world(c, n);
@@ -160,6 +178,27 @@ export function createView3d(container, opts) {
       }
     }
 
+    // Layer numbers beside the cube, matching the flat layers (1 is the top)
+    {
+      const corners = [[-h, -h], [h, -h], [h, h], [-h, h]];
+      // Put the labels on whichever vertical edge is furthest left on screen
+      let best = corners[0], bx = Infinity;
+      for (const [x, zz] of corners) {
+        const q = project([x, 0, zz], cam);
+        if (q.sx < bx || (q.sx === bx && q.depth < 0)) { bx = q.sx; best = [x, zz]; }
+      }
+      const fs = Math.max(10, Math.min(14, cam.scale * 0.32));
+      ctx.font = `800 ${fs}px system-ui, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = rgba(ink, 0.6);
+      for (let z = 0; z < n; z++) {
+        const q = project([best[0], h - z - 0.5, best[1]], cam);
+        const label = z === 0 ? `1 top` : z === n - 1 ? `${n} bottom` : String(z + 1);
+        ctx.fillText(label, Math.max(q.sx - 8, ctx.measureText(label).width + 4), q.sy);
+      }
+    }
+
     // Winning line through the cube
     const wl = scene.win || [];
     if (wl.length >= 2) {
@@ -190,7 +229,7 @@ export function createView3d(container, opts) {
     }
     return best ? best.id : null;
   }
-  const canPlay = () => scene && opts.canPlay();
+  const canPlay = () => scene && !opts.viewOnly && opts.canPlay();
 
   function tap(clientX, clientY, isTouch) {
     if (!canPlay()) return;
