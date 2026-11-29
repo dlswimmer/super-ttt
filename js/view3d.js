@@ -1,5 +1,6 @@
-// A see-through 3D view of a cube board, drawn on a canvas. Drag to turn it,
-// pinch or scroll to zoom, tap a cell to play there (unless opts.viewOnly). The mode describes the
+// A see-through 3D view of a cube board, drawn on a canvas from a fixed
+// isometric angle, with the layers pulled apart a little so no two cells sit
+// on top of each other. Tap a cell to play there (unless opts.viewOnly). The mode describes the
 // cube with view3d(): { n, cells: [{ id, x, y, z, mark: { text, color } }],
 // win: [ids], threats: [ids] } where z = 0 is the top layer.
 
@@ -13,7 +14,8 @@ export function createView3d(container, opts) {
 
   let scene = null;
   let info = { last: [], taps: [] };
-  let yaw = -0.62, pitch = 0.42, zoom = 1;
+  const yaw = -Math.PI / 4, pitch = Math.atan(1 / Math.SQRT2);
+  const LAYER_GAP = 2.1; // distance between layer centres, in cells
   let pending = null, hover = null;
   let projected = []; // [{ id, sx, sy, depth, r }]
   let raf = 0;
@@ -39,20 +41,29 @@ export function createView3d(container, opts) {
     const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
     return [x1, y2, z2];
   }
+  // Half sizes of the whole stack: h across, hy up and down
+  const extent = (n) => ({ h: n / 2, hy: ((n - 1) / 2) * LAYER_GAP + 0.5 });
   function camera() {
     const r = container.getBoundingClientRect();
     const n = scene ? scene.n : 4;
-    const size = Math.min(r.width, r.height);
-    return { cx: r.width / 2, cy: r.height / 2, scale: (size / (n * 1.9)) * zoom, dist: n * 3.2 };
+    const { h, hy } = extent(n);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = rotate([i & 1 ? h : -h, i & 2 ? hy : -hy, i & 4 ? h : -h]);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const pad = 70; // room for the layer labels on the left
+    const scale = Math.min((r.width - pad - 16) / (x1 - x0), (r.height - 20) / (y1 - y0));
+    return { cx: pad / 2 + r.width / 2 - ((x0 + x1) / 2) * scale, cy: r.height / 2 + ((y0 + y1) / 2) * scale, scale };
   }
   function project(p, cam) {
     const [x, y, z] = rotate(p);
-    const f = cam.dist / (cam.dist + z);
-    return { sx: cam.cx + x * f * cam.scale, sy: cam.cy - y * f * cam.scale, depth: z, f, wy: p[1] };
+    return { sx: cam.cx + x * cam.scale, sy: cam.cy - y * cam.scale, depth: z, f: 1, wy: p[1] };
   }
+  const layerY = (z, n) => ((n - 1) / 2 - z) * LAYER_GAP;
   const world = (c, n) => {
     const h = (n - 1) / 2;
-    return [c.x - h, h - c.z, c.y - h];
+    return [c.x - h, layerY(c.z, n), c.y - h];
   };
 
   // ---- drawing ------------------------------------------------------------
@@ -64,9 +75,10 @@ export function createView3d(container, opts) {
 
   const FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
   function cube(center, half, cam) {
+    const [hx, hy, hz] = Array.isArray(half) ? half : [half, half, half];
     const pts = [];
     for (let i = 0; i < 8; i++) {
-      pts.push(project([center[0] + (i & 1 ? half : -half), center[1] + (i & 2 ? half : -half), center[2] + (i & 4 ? half : -half)], cam));
+      pts.push(project([center[0] + (i & 1 ? hx : -hx), center[1] + (i & 2 ? hy : -hy), center[2] + (i & 4 ? hz : -hz)], cam));
     }
     return FACES.map((f) => ({ pts: f.map((k) => pts[k]), depth: f.reduce((a, k) => a + pts[k].depth, 0) / 4 })).sort((a, b) => b.depth - a.depth);
   }
@@ -99,12 +111,12 @@ export function createView3d(container, opts) {
 
     // Outer walls of the whole cube, faintly shaded so its sides show. The top
     // is tinted with the accent colour so you can always tell which way is up.
-    const h = n / 2;
+    const { h, hy } = extent(n);
     const ink = text.startsWith('#') ? text : '#1f2340';
-    const frame = cube([0, 0, 0], h, cam);
+    const frame = cube([0, 0, 0], [h, hy, h], cam);
     for (const f of frame) {
       poly(f);
-      const isTop = f.pts.every((q) => Math.abs(q.wy - h) < 1e-6);
+      const isTop = f.pts.every((q) => Math.abs(q.wy - hy) < 1e-6);
       ctx.fillStyle = isTop ? rgba(accent, 0.1) : rgba(ink, 0.035);
       ctx.fill();
       ctx.lineWidth = 1.5;
@@ -112,13 +124,15 @@ export function createView3d(container, opts) {
       ctx.stroke();
     }
 
-    // A thin outline round each layer, so the layers read as slices
+    // A faint floor under each layer, so the layers read as separate slices
     ctx.lineWidth = 1;
-    ctx.strokeStyle = rgba(ink, 0.12);
-    for (let z = 1; z < n; z++) {
-      const y = h - z;
+    for (let z = 0; z < n; z++) {
+      const y = layerY(z, n) - 0.5;
       const ring = [[-h, y, -h], [h, y, -h], [h, y, h], [-h, y, h]].map((q) => project(q, cam));
       poly({ pts: ring });
+      ctx.fillStyle = rgba(ink, 0.04);
+      ctx.fill();
+      ctx.strokeStyle = rgba(ink, 0.16);
       ctx.stroke();
     }
 
@@ -168,7 +182,7 @@ export function createView3d(container, opts) {
       }
       if (c.mark) {
         const size = 0.46 * cam.scale * p.f;
-        ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, Math.max(0, (cam.dist - p.depth * 2) / cam.dist));
+        ctx.globalAlpha = 0.6 + 0.4 * Math.min(1, Math.max(0, 0.5 - p.depth / (n * 2)));
         ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -187,13 +201,13 @@ export function createView3d(container, opts) {
         const q = project([x, 0, zz], cam);
         if (q.sx < bx || (q.sx === bx && q.depth < 0)) { bx = q.sx; best = [x, zz]; }
       }
-      const fs = Math.max(10, Math.min(14, cam.scale * 0.32));
+      const fs = Math.max(11, Math.min(15, cam.scale * 0.4));
       ctx.font = `800 ${fs}px system-ui, sans-serif`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = rgba(ink, 0.6);
       for (let z = 0; z < n; z++) {
-        const q = project([best[0], h - z - 0.5, best[1]], cam);
+        const q = project([best[0], layerY(z, n), best[1]], cam);
         const label = z === 0 ? `1 top` : z === n - 1 ? `${n} bottom` : String(z + 1);
         ctx.fillText(label, Math.max(q.sx - 8, ctx.measureText(label).width + 4), q.sy);
       }
@@ -249,65 +263,22 @@ export function createView3d(container, opts) {
     opts.onTap(id);
   }
 
-  // ---- gestures: drag to turn, pinch or wheel to zoom ---------------------
-  const pts = new Map();
-  let start = null, pinch = null, multi = false;
-  canvas.addEventListener('pointerdown', (ev) => {
-    canvas.setPointerCapture(ev.pointerId);
-    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (pts.size === 1) {
-      multi = false;
-      start = { x: ev.clientX, y: ev.clientY, yaw, pitch, moved: false };
-    } else if (pts.size === 2) {
-      multi = true;
-      const [a, b] = [...pts.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom };
+  // ---- input: tap to play, hover to preview (the view itself stays still) --
+  let down = null;
+  canvas.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY, id: ev.pointerId }; });
+  canvas.addEventListener('pointerup', (ev) => {
+    if (down && down.id === ev.pointerId && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) <= TAP_SLOP) {
+      tap(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
     }
+    down = null;
   });
+  canvas.addEventListener('pointercancel', () => { down = null; });
   canvas.addEventListener('pointermove', (ev) => {
-    if (!pts.has(ev.pointerId)) {
-      if (ev.pointerType === 'mouse') {
-        const h = canPlay() ? cellAt(ev.clientX, ev.clientY, true) : null;
-        if (h !== hover) { hover = h; draw(); }
-      }
-      return;
-    }
-    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (pts.size >= 2 && pinch) {
-      const [a, b] = [...pts.values()];
-      zoom = Math.min(3, Math.max(0.5, pinch.zoom * ((Math.hypot(a.x - b.x, a.y - b.y) || 1) / pinch.d)));
-      draw();
-    } else if (pts.size === 1 && start && !multi) {
-      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
-      if (!start.moved && Math.hypot(dx, dy) > TAP_SLOP) start.moved = true;
-      if (start.moved) {
-        yaw = start.yaw + dx * 0.01;
-        pitch = Math.min(1.45, Math.max(-1.45, start.pitch + dy * 0.01));
-        hover = null;
-        draw();
-      }
-    }
+    if (ev.pointerType !== 'mouse') return;
+    const h = canPlay() ? cellAt(ev.clientX, ev.clientY, true) : null;
+    if (h !== hover) { hover = h; draw(); }
   });
-  const end = (ev) => {
-    if (!pts.has(ev.pointerId)) return;
-    pts.delete(ev.pointerId);
-    if (pts.size < 2) pinch = null;
-    if (pts.size === 0) {
-      if (ev.type === 'pointerup' && start && !start.moved && !multi) tap(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
-      start = null;
-    } else if (pts.size === 1) {
-      const [p] = [...pts.values()];
-      start = { x: p.x, y: p.y, yaw, pitch, moved: true };
-    }
-  };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && hover != null) { hover = null; draw(); } });
-  canvas.addEventListener('wheel', (ev) => {
-    ev.preventDefault();
-    zoom = Math.min(3, Math.max(0.5, zoom * Math.exp(-ev.deltaY * 0.0015)));
-    draw();
-  }, { passive: false });
 
   return {
     render(sc, inf = {}) {
@@ -317,9 +288,7 @@ export function createView3d(container, opts) {
       else if (pending != null && opts.target(pending) !== pending) pending = null;
       draw();
     },
-    fit() { zoom = 1; yaw = -0.62; pitch = 0.42; draw(); },
-    zoomIn() { zoom = Math.min(3, zoom * 1.25); draw(); },
-    zoomOut() { zoom = Math.max(0.5, zoom / 1.25); draw(); },
+    fit() { draw(); },
     clearPending() { pending = null; draw(); },
     resize,
   };
